@@ -1,0 +1,52 @@
+version: "3.9"
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./ml/models:/app/ml/models:ro
+      - ./ml/data:/app/ml/data:ro
+      - ./uploads:/app/uploads
+      - nutriscan_db:/app/data
+    environment:
+      - DATABASE_URL=sqlite:////app/data/nutriscan.db
+      - MODEL_PATH=/app/ml/models/nutriscan_model.keras
+      - NUTRITION_DB_PATH=/app/ml/data/nutrition_db.json
+      - UPLOAD_DIR=/app/uploads
+      - ALLOWED_ORIGINS=http://localhost:5173,http://localhost:8501
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+    environment:
+      - VITE_API_BASE_URL=http://localhost:8000
+
+  dashboard:
+    build:
+      context: ./dashboard
+      dockerfile: Dockerfile
+    ports:
+      - "8501:8501"
+    volumes:
+      - nutriscan_db:/app/data:ro
+    environment:
+      - DATABASE_URL=sqlite:////app/data/nutriscan.db
+    depends_on:
+      - backend
+
+volumes:
+  nutriscan_db:
